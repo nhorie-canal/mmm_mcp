@@ -1,5 +1,6 @@
 import type { UserSession } from "../auth/session.js";
 import type { FirestoreRestClient } from "../firestore/restClient.js";
+import { getSharedHeaderOrNull } from "./sharedMaps.js";
 import { canEditHeader, headerFromFirestore, type HeaderDoc } from "./header.js";
 
 export interface ResolvedMap {
@@ -36,7 +37,7 @@ export async function resolveMap(
     if (ref.data.headerId !== mapId) continue;
     const ownerUid = ref.data.userId;
     if (typeof ownerUid !== "string" || ownerUid === "") continue; // 壊れたrefsは無視する
-    const doc = await client.getDocument(`users/${ownerUid}/headers/${mapId}`);
+    const doc = await getSharedHeaderOrNull(client, `users/${ownerUid}/headers/${mapId}`);
     if (doc) {
       return { headerId: mapId, ownerUid, header: headerFromFirestore(mapId, ownerUid, doc.data) };
     }

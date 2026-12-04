@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { getContext } from "../mcpContext.js";
-import { canEditHeader, headerFromFirestore } from "../domain/header.js";
+import { headerFromFirestore } from "../domain/header.js";
+import { listSharedMaps } from "../domain/sharedMaps.js";
 
 export function registerListMaps(server: McpServer): void {
   server.tool(
@@ -27,29 +28,7 @@ export function registerListMaps(server: McpServer): void {
       });
 
       const refs = await client.listDocuments(`users/${session.uid}/refs`);
-      const sharedMaps = (
-        await Promise.all(
-          refs.map(async (ref) => {
-            const ownerUid = ref.data.userId;
-            const headerId = ref.data.headerId;
-            if (typeof ownerUid !== "string" || typeof headerId !== "string") {
-              return null; // 壊れたrefsは無視する
-            }
-            const doc = await client.getDocument(`users/${ownerUid}/headers/${headerId}`);
-            if (!doc) return null; // 共有元で削除済み
-            const header = headerFromFirestore(headerId, ownerUid, doc.data);
-            const ownerDoc = await client.getDocument(`users/${ownerUid}`);
-            return {
-              id: header.id,
-              title: header.title,
-              isTodo: header.isTodo,
-              shared: true as const,
-              role: canEditHeader(header, session.uid, session.email) ? ("editor" as const) : ("viewer" as const),
-              ownerEmail: (ownerDoc?.data.email as string | undefined) ?? null,
-            };
-          })
-        )
-      ).filter((m): m is NonNullable<typeof m> => m !== null);
+      const sharedMaps = await listSharedMaps(client, refs, session);
 
       const maps = [...ownMaps, ...sharedMaps];
       return {
