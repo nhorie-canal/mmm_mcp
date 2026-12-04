@@ -240,6 +240,30 @@ export class FirestoreRestClient {
     }
   }
 
+  /**
+   * メールアドレスから利用者の uid を探す（アプリの header_list_model.dart の _findUidByEmail と同じ。
+   * users を email の一致で1件だけ引く）。見つからなければ null。
+   */
+  async findUidByEmail(email: string): Promise<string | null> {
+    const res = await fetch(`${baseUrl()}:runQuery`, {
+      method: "POST",
+      headers: await this.headers(),
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: "users" }],
+          where: { fieldFilter: { field: { fieldPath: "email" }, op: "EQUAL", value: { stringValue: email } } },
+          limit: 1,
+        },
+      }),
+    });
+    const data = await parseJsonResponse(res);
+    if (!res.ok) {
+      throw new FirestoreError(data?.error?.message ?? `HTTP ${res.status}`, res.status, data);
+    }
+    const hit = (Array.isArray(data) ? data : []).find((r: { document?: { name?: string } }) => r.document?.name);
+    return hit ? lastPathSegment(hit.document.name) : null;
+  }
+
   async deleteDocument(docPath: string): Promise<void> {
     const res = await fetch(`${baseUrl()}/${encodePath(docPath)}`, {
       method: "DELETE",
